@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>MPN Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <style>
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f1115;
+      color: white;
+    }
+
+    /* HEADER */
+    .header {
+      text-align: center;
+      padding: 25px 15px;
+      background: linear-gradient(135deg, #111, #1a1d24);
+    }
+
+    .logo {
+      height: 60px;
+      margin-bottom: 10px;
+    }
+
+    /* TOP 3 PODIUM */
+    .top3 {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin: 20px 10px;
+      flex-wrap: wrap;
+    }
+
+    .card {
+      background: #1a1d24;
+      padding: 16px;
+      border-radius: 16px;
+      width: 160px;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-5px) scale(1.03);
+      box-shadow: 0 15px 30px rgba(0,0,0,0.6);
+    }
+
+    .gold { border-top: 4px solid gold; }
+    .silver { border-top: 4px solid silver; }
+    .bronze { border-top: 4px solid #cd7f32; }
+
+    /* TABLE */
+    .table-wrap {
+      max-width: 900px;
+      margin: auto;
+      padding: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #1a1d24;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+
+    th, td {
+      padding: 12px;
+      text-align: center;
+      border-bottom: 1px solid #2a2f3a;
+    }
+
+    th {
+      background: #111827;
+    }
+
+    tr {
+      transition: background 0.2s ease;
+    }
+
+    tr:hover {
+      background: #222838;
+    }
+
+    /* BADGE */
+    .badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      display: inline-block;
+      background: #2a2f3a;
+      animation: fadeIn 0.5s ease;
+    }
+
+    /* ANIMATIONS */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes glow {
+      0% { box-shadow: 0 0 5px gold; }
+      50% { box-shadow: 0 0 20px gold; }
+      100% { box-shadow: 0 0 5px gold; }
+    }
+
+    .gold {
+      animation: glow 2s infinite;
+    }
+
+  </style>
+</head>
+
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <img class="logo" src="https://drive.google.com/thumbnail?id=1dtsmAe5I8D-_PeYk947KVqzHHNMVzb-K&sz=w1000">
+  <h1>MPN Dashboard</h1>
+  <p style="opacity:0.7;">Live Performance App</p>
+</div>
+
+<!-- TOP 3 -->
+<div class="top3">
+  <div class="card gold" id="top1">Loading...</div>
+  <div class="card silver" id="top2">Loading...</div>
+  <div class="card bronze" id="top3">Loading...</div>
+</div>
+
+<!-- TABLE -->
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Rank</th>
+        <th>Name</th>
+        <th>Score</th>
+        <th>Streak</th>
+        <th>Badge</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<script>
+
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRR0RIYlHFPKsy-cXtAfv9nQOPJMD-NKn0qRLrWsn2ArrYK6ZuRbk86eSClLEnIDHSd6ArStP48B65o/pub?gid=1770703428&single=true&output=csv";
+
+const MEMBERS = [
+"Angela Street","Amie Sponza","Ashley Bandemer","Be Jensen","Carolyn Cooper",
+"Cheryl Brewster","Coleen Stubbs","Emily Merola","Jenna Miller","John Scott",
+"Juliet McClure","Laura Burkey","Laura Cross","Maddie Kelley","Michela Quilici",
+"Michelle Angiolillo","Nick Brown","Paul Mitchell","Rhonda Parmer","Jose Salazar",
+"Steve Mass"
+];
+
+// BADGES
+function getBadge(streak) {
+  if (streak >= 30) return "🔥 Legend";
+  if (streak >= 21) return "🏆 Pro";
+  if (streak >= 14) return "🥇 Consistent";
+  if (streak >= 7) return "🥈 Starter";
+  return "";
+}
+
+// MONTH RESET (SEASONS)
+function getMonthKey(date = new Date()) {
+  return `${date.getFullYear()}-${date.getMonth() + 1}`;
+}
+
+// STREAK LOGIC
+function calculateStreak(datesSet) {
+
+  let dates = Array.from(datesSet)
+    .map(d => new Date(d))
+    .sort((a, b) => b - a);
+
+  if (dates.length === 0) return 0;
+
+  let streak = 1;
+
+  for (let i = 1; i < dates.length; i++) {
+    let diff = (dates[i - 1] - dates[i]) / (1000 * 60 * 60 * 24);
+    if (diff === 1) streak++;
+    else break;
+  }
+
+  return streak;
+}
+
+fetch(SHEET_URL)
+  .then(res => res.text())
+  .then(text => {
+
+    const rows = text.trim().split("\n");
+
+    let scores = {};
+    let monthlyMap = {};
+
+    for (let i = 1; i < rows.length; i++) {
+
+      const cols = rows[i].split(",");
+
+      let name = (cols[0] || "").replace(/"/g,"").trim();
+      let dateObj = new Date(cols[0]);
+      let date = dateObj.toDateString();
+      let monthKey = getMonthKey(dateObj);
+
+      let score = parseFloat(cols[2] || cols[1]);
+
+      if (!name) continue;
+      if (name.toLowerCase() === "name") continue;
+      if (name.toLowerCase() === "dashboard") continue;
+      if (!isNaN(name)) continue;
+
+      if (isNaN(score)) score = 0;
+
+      // SCORE
+      if (!scores[name]) scores[name] = { total: 0, count: 0 };
+      scores[name].total += score;
+      scores[name].count += 1;
+
+      // MONTHLY STREAK DATA
+      if (!monthlyMap[monthKey]) monthlyMap[monthKey] = {};
+      if (!monthlyMap[monthKey][name]) monthlyMap[monthKey][name] = new Set();
+
+      monthlyMap[monthKey][name].add(date);
+    }
+
+    let currentMonth = getMonthKey();
+
+    // BUILD DATA
+    let data = MEMBERS.map(name => {
+
+      let streak = (monthlyMap[currentMonth] && monthlyMap[currentMonth][name])
+        ? calculateStreak(monthlyMap[currentMonth][name])
+        : 0;
+
+      return {
+        name,
+        score: scores[name]
+          ? (scores[name].total / scores[name].count).toFixed(1)
+          : 0,
+        streak
+      };
+    });
+
+    // SORT
+    data.sort((a,b) => b.score - a.score);
+
+    // RANK
+    let rank = 1;
+    for (let i = 0; i < data.length; i++) {
+      if (i > 0 && data[i].score === data[i - 1].score) {
+        data[i].rank = data[i - 1].rank;
+      } else {
+        data[i].rank = rank;
+      }
+      rank++;
+    }
+
+    // TOP 3
+    document.getElementById("top1").innerHTML =
+      "🥇 " + data[0].name + "<br><b>" + data[0].score + "</b>";
+
+    document.getElementById("top2").innerHTML =
+      "🥈 " + data[1].name + "<br><b>" + data[1].score + "</b>";
+
+    document.getElementById("top3").innerHTML =
+      "🥉 " + data[2].name + "<br><b>" + data[2].score + "</b>";
+
+    // TABLE
+    let html = "";
+
+    data.forEach(d => {
+      html += `
+        <tr>
+          <td>${d.rank}</td>
+          <td>${d.name}</td>
+          <td>${d.score}</td>
+          <td>${d.streak}</td>
+          <td><span class="badge">${getBadge(d.streak)}</span></td>
+        </tr>
+      `;
+    });
+
+    document.getElementById("tableBody").innerHTML = html;
+
+  });
+
+</script>
+
+</body>
+</html>
